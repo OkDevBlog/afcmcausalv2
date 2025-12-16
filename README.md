@@ -89,3 +89,6 @@ Example JSON:
 
 Infer causes (from last ingested if no body provided):
 - POST `http://localhost:8000/infer_causes`
+
+
+**Note:** API responses sanitize NumPy types to JSON-safe Python values to avoid Pydantic serialization errors.

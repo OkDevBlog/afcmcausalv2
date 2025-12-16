@@ -12,6 +12,28 @@ from .encoder import encode_event_to_vector
 from .store import EventStore
 from .events import CausalEvent, Fact, EventSignals
 
+def to_py(obj):
+    """Recursively convert NumPy types (np.int64/np.float32/ndarray) to plain Python.
+    Prevents PydanticSerializationError in FastAPI responses.
+    """
+    import numpy as np
+
+    if isinstance(obj, np.generic):
+        return obj.item()
+
+    if isinstance(obj, np.ndarray):
+        return obj.tolist()
+
+    if isinstance(obj, dict):
+        return {to_py(k): to_py(v) for k, v in obj.items()}
+
+    if isinstance(obj, (list, tuple)):
+        return [to_py(x) for x in obj]
+
+    return obj
+
+
+
 class FactIn(BaseModel):
     key: str
     value: str
@@ -127,7 +149,7 @@ def ingest_event(e: EventIn):
         out = engine.run(x=x, seed_ids=None)
         engine.cfg.steps = old_steps
 
-    return IngestResponse(accepted=True, gated=gated, reason=reason, afcm=out)
+    return IngestResponse(accepted=True, gated=gated, reason=reason, afcm=to_py(out))
 
 @app.post("/infer_causes", response_model=InferResponse)
 def infer_causes(req: InferRequest):
@@ -169,4 +191,4 @@ def infer_causes(req: InferRequest):
         "edge_churn": out.get("edge_churn", 0),
     }
 
-    return InferResponse(hypotheses=hyps, graph_update=graph_update, afcm=out)
+    return InferResponse(hypotheses=hyps, graph_update=to_py(graph_update), afcm=to_py(out))
